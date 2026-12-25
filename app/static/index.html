@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Knowledge Desk</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    :root{--accent:#137887}
+    body{background:#f1f5f7}
+    .workspace-title{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}
+    .workspace-title p{margin-bottom:0}
+    .top-metrics{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 18px}
+    .top-metrics .card{flex:1;min-width:160px}
+    .top-metrics .metric{font-size:27px}
+    .explore{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:18px}
+    .query-card form label{margin-top:0}
+    .query-card textarea{min-height:83px}
+    .query-options{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:12px}
+    .query-options label{display:flex;align-items:center;gap:6px;font-weight:500;margin:0}
+    .query-options input[type=checkbox]{width:auto}
+    .query-options button{margin:0}
+    #answer{white-space:pre-wrap;line-height:1.7;color:#203b49;font-size:16px;overflow-wrap:anywhere;margin:15px 0}
+    .source{border:1px solid #dce7e9;background:#f8fbfb;border-radius:8px;padding:14px;margin-top:9px}
+    .source p{margin:8px 0 0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+    .source h3{margin:0;overflow-wrap:anywhere}
+    .source-id{color:#0d6c7d;font-size:12px;white-space:nowrap}
+    .doc-name{font-weight:650;overflow-wrap:anywhere}
+    .doc-row{border-bottom:1px solid #e4ebef;padding:13px 0}
+    .doc-row:last-child{border-bottom:0}
+    .doc-row .flex{margin-top:6px}
+    .doc-row button{padding:7px 10px}
+    #docDialog{max-width:min(690px,92vw)}
+    #docContent{min-height:250px}
+    .muted-note{font-size:12px;color:#64798a;margin-top:12px}
+    .sample{display:inline-block;padding:7px 10px;font-size:12px}
+    .status-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    @media(max-width:850px){.explore{grid-template-columns:1fr}.workspace-title{flex-direction:column}.top-metrics .card{min-width:120px}header{position:static}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">K</div>Knowledge Desk</div>
+  <nav><a href="/docs">API docs</a><a href="#" id="settingsLink">Settings</a></nav>
+</header>
+<main>
+  <div class="workspace-title"><div><h1>Knowledge workspace</h1><p>Search your documents and inspect evidence behind each answer.</p></div>
+    <button id="addDocument">+ New document</button>
+  </div>
+  <div class="top-metrics">
+    <section class="card"><div class="label">Indexed documents</div><div id="documentCount" class="metric">–</div><small>Persistent knowledge base</small></section>
+    <section class="card"><div class="label">Search passages</div><div id="chunkCount" class="metric">–</div><small>Overlapping text chunks</small></section>
+    <section class="card"><div class="label">Retrieval engine</div><div class="metric">BM25</div><small id="generationStatus">Checking generation status…</small></section>
+  </div>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <div class="explore">
+    <section class="card query-card">
+      <h2>Ask the knowledge base</h2>
+      <form id="askForm">
+        <label for="question">Question</label>
+        <textarea id="question" maxlength="500" required placeholder="How long does a refund take?"></textarea>
+        <div class="query-options">
+          <label><input id="generate" type="checkbox" disabled> Generate an answer with OpenAI</label>
+          <button type="submit" id="askButton">Search & answer</button>
+        </div>
+        <p class="muted-note">Generation sends your question and matching passages to the configured OpenAI API. Local search does not send data externally.</p>
+      </form>
+      <div class="flex" aria-label="Sample questions">
+        <button class="secondary sample" data-question="How long does a refund take?">Refund policy</button>
+        <button class="secondary sample" data-question="How fast is standard shipping?">Shipping</button>
+        <button class="secondary sample" data-question="How can I enable two-factor authentication?">Account security</button>
+      </div>
+      <div class="line" style="margin-top:20px">
+        <div class="between"><h2 style="margin:0">Answer</h2><span class="badge neutral" id="answerMode">Awaiting question</span></div>
+        <div id="answer" aria-live="polite">Ask a question above to find matching evidence.</div>
+        <p id="answerWarning" class="small" hidden></p>
+      </div>
+      <div class="line"><h2>Retrieved sources</h2><div id="sources"><div class="empty">Matching source passages will appear here.</div></div></div>
+    </section>
+    <aside class="card">
+      <div class="between"><h2 style="margin-bottom:8px">Documents</h2><button class="secondary" id="refresh">Refresh</button></div>
+      <p class="small">Edit content to automatically rebuild its search index.</p>
+      <div id="documents"><div class="empty">Loading documents…</div></div>
+    </aside>
+  </div>
+  <div class="footer">Portfolio demonstration • fictional sample policies • local workspace</div>
+</main>
+<dialog id="docDialog">
+  <div class="between"><h2 id="docHeading">New document</h2><button class="secondary" id="closeDocument" type="button">Close</button></div>
+  <form id="docForm">
+    <label for="docTitle">Title</label><input id="docTitle" maxlength="120" required>
+    <label for="docFile">Import plain-text or Markdown file (optional)</label><input type="file" id="docFile" accept=".txt,.md,text/plain,text/markdown">
+    <label for="docContent">Content</label><textarea id="docContent" maxlength="50000" required></textarea>
+    <div class="small" id="docError" role="alert" style="color:#a8413a;margin-top:8px"></div>
+    <div class="between"><small id="charCount">0 / 50,000 characters</small><button type="submit" id="saveDocument">Save & index</button></div>
+  </form>
+</dialog>
+<dialog id="settingsDialog">
+  <div class="between"><h2>Workspace settings</h2><button class="secondary" id="closeSettings" type="button">Close</button></div>
+  <form id="settingsForm">
+    <label for="adminToken">Admin token (when required by server)</label>
+    <input type="password" id="adminToken" autocomplete="off">
+    <p class="muted-note">Stored only in this browser tab. The OpenAI key is configured on the server, never entered here.</p>
+    <button type="submit">Apply</button>
+  </form>
+</dialog>
+<script src="/static/common.js" defer></script>
+<script src="/static/app.js" defer></script>
+</body>
+</html>
